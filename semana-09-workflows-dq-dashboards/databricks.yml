@@ -1,0 +1,35 @@
+# Semana 9: el pipeline de propiedades como Workflow + data quality + dashboard, todo como código.
+bundle:
+  name: bootcamp-propiedades
+
+include:
+  - resources/*.yml
+
+variables:
+  warehouse_id:
+    description: SQL Warehouse donde corren las tasks SQL y el dashboard
+    lookup:
+      warehouse: Serverless Starter Warehouse
+  alert_email:
+    description: Mail para alertas de falla (se pasa con BUNDLE_VAR_alert_email, no se commitea)
+    default: ""
+
+targets:
+  # En development el schedule queda en pausa y los recursos llevan el prefijo [dev usuario].
+  dev:
+    default: true
+    mode: development
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    resources:
+      jobs:
+        propiedades_pipeline:
+          schedule:
+            quartz_cron_expression: "0 0 6 * * ?"   # todos los días 6:00 AM
+            timezone_id: America/Argentina/Buenos_Aires
+            pause_status: UNPAUSED
+          email_notifications:
+            on_failure: ["${var.alert_email}"]

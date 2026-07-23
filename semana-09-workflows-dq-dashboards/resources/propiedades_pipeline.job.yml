@@ -1,0 +1,73 @@
+# DAG: validar_capas -> 5 dims en paralelo -> ¿modo? -> fact (full | incremental) -> semántica -> data quality
+resources:
+  jobs:
+    propiedades_pipeline:
+      name: propiedades_pipeline
+      max_concurrent_runs: 1          # si una corrida se atrasa, la siguiente espera en vez de pisarla
+      queue:
+        enabled: true
+      parameters:
+        - name: modo                  # full = INSERT OVERWRITE de la fact; incremental = MERGE por row_hash
+          default: full
+        - name: fecha_carga           # YYYY-MM-DD; vacío = hoy
+          default: ""
+      tasks:
+        - task_key: validar_capas
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: { path: ../src/00_validar_capas.sql }
+          max_retries: 1
+          min_retry_interval_millis: 300000   # 1 reintento a los 5 minutos
+
+        - task_key: dim_zona
+          depends_on: [{ task_key: validar_capas }]
+          sql_task: { warehouse_id: "${var.warehouse_id}", file: { path: ../src/10_dim_zona.sql } }
+        - task_key: dim_tipo_operacion
+          depends_on: [{ task_key: validar_capas }]
+          sql_task: { warehouse_id: "${var.warehouse_id}", file: { path: ../src/11_dim_tipo_operacion.sql } }
+        - task_key: dim_caracteristicas
+          depends_on: [{ task_key: validar_capas }]
+          sql_task: { warehouse_id: "${var.warehouse_id}", file: { path: ../src/12_dim_caracteristicas.sql } }
+        - task_key: dim_orientacion
+          depends_on: [{ task_key: validar_capas }]
+          sql_task: { warehouse_id: "${var.warehouse_id}", file: { path: ../src/13_dim_orientacion.sql } }
+        - task_key: dim_tiempo
+          depends_on: [{ task_key: validar_capas }]
+          sql_task: { warehouse_id: "${var.warehouse_id}", file: { path: ../src/14_dim_tiempo.sql } }
+
+        - task_key: es_carga_full
+          depends_on:
+            - { task_key: dim_zona }
+            - { task_key: dim_tipo_operacion }
+            - { task_key: dim_caracteristicas }
+            - { task_key: dim_orientacion }
+            - { task_key: dim_tiempo }
+          condition_task:
+            op: EQUAL_TO
+            left: "{{job.parameters.modo}}"
+            right: full
+
+        - task_key: fact_full
+          depends_on: [{ task_key: es_carga_full, outcome: "true" }]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: { path: ../src/20_fact_full.sql }
+            parameters: { fecha_carga: "{{job.parameters.fecha_carga}}" }
+        - task_key: fact_incremental
+          depends_on: [{ task_key: es_carga_full, outcome: "false" }]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: { path: ../src/21_fact_incremental.sql }
+            parameters: { fecha_carga: "{{job.parameters.fecha_carga}}" }
+
+        - task_key: semantica
+          depends_on: [{ task_key: fact_full }, { task_key: fact_incremental }]
+          run_if: AT_LEAST_ONE_SUCCESS        # una de las dos ramas siempre queda salteada
+          sql_task: { warehouse_id: "${var.warehouse_id}", file: { path: ../src/30_semantica.sql } }
+
+        - task_key: data_quality
+          depends_on: [{ task_key: semantica }]
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file: { path: ../src/40_data_quality.sql }
+            parameters: { run_id: "{{job.run_id}}" }
