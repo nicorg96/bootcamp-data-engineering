@@ -1,0 +1,526 @@
+{
+  "datasets": [
+    {
+      "name": "ds_venta",
+      "displayName": "Publicaciones en venta",
+      "queryLines": [
+        "SELECT partido, region, moneda, precio, precio_por_m2, ambientes,\n",
+        "       CASE WHEN moneda = 'USD' THEN precio END        AS precio_usd,\n",
+        "       CASE WHEN moneda = 'USD' THEN precio_por_m2 END AS precio_m2_usd,\n",
+        "       CASE WHEN ambientes >= 5 THEN '5+ amb'\n",
+        "            WHEN ambientes >= 1 THEN concat(CAST(ambientes AS STRING), ' amb')\n",
+        "            ELSE 'sin dato' END                        AS rango_ambientes\n",
+        "FROM v_propiedades_completa\n",
+        "WHERE tipo_operacion = 'venta'\n"
+      ]
+    },
+    {
+      "name": "ds_zona_top",
+      "displayName": "Zona con más publicaciones",
+      "queryLines": [
+        "SELECT CASE WHEN partido = 'capital federal' THEN 'CABA' ELSE initcap(partido) END AS zona_top\n",
+        "FROM v_metricas_zona\n",
+        "GROUP BY partido\n",
+        "ORDER BY sum(total_propiedades) DESC\n",
+        "LIMIT 1\n"
+      ]
+    },
+    {
+      "name": "ds_top_m2",
+      "displayName": "Top 10 precio por m2",
+      "queryLines": [
+        "SELECT partido, precio_m2_promedio\n",
+        "FROM v_metricas_zona\n",
+        "WHERE tipo_operacion = 'venta' AND moneda = 'USD' AND total_propiedades >= 30\n",
+        "ORDER BY precio_m2_promedio DESC\n",
+        "LIMIT 10\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "principal",
+      "displayName": "Mercado",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "titulo",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Mercado inmobiliario · CABA y GBA\n",
+                "Publicaciones de venta de la capa semántica (`bootcamp.semantica`). Los precios promedio son solo de publicaciones en USD.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "f_partido",
+            "queries": [
+              {
+                "name": "q_partido",
+                "query": {
+                  "datasetName": "ds_venta",
+                  "fields": [
+                    {
+                      "name": "partido",
+                      "expression": "`partido`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "partido",
+                    "displayName": "Partido",
+                    "queryName": "q_partido"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Partidos"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "f_precio",
+            "queries": [
+              {
+                "name": "q_precio",
+                "query": {
+                  "datasetName": "ds_venta",
+                  "fields": [
+                    {
+                      "name": "min(precio_usd)",
+                      "expression": "MIN(`precio_usd`)"
+                    },
+                    {
+                      "name": "max(precio_usd)",
+                      "expression": "MAX(`precio_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "range-slider",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "precio_usd",
+                    "queryName": "q_precio"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Precio (USD)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_total",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_venta",
+                  "fields": [
+                    {
+                      "name": "count(partido)",
+                      "expression": "COUNT(`partido`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(partido)",
+                  "displayName": "Propiedades en venta"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Propiedades en venta",
+                "showDescription": true,
+                "description": "Todas las monedas"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_precio",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_venta",
+                  "fields": [
+                    {
+                      "name": "avg(precio_usd)",
+                      "expression": "AVG(`precio_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(precio_usd)",
+                  "displayName": "Precio promedio (USD)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Precio promedio (USD)",
+                "showDescription": true,
+                "description": "Solo publicaciones en dólares"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 4,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_zona",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_zona_top",
+                  "fields": [
+                    {
+                      "name": "zona_top",
+                      "expression": "`zona_top`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "zona_top",
+                  "displayName": "Zona con más publicaciones"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Zona con más publicaciones",
+                "showDescription": true,
+                "description": "Partido con más publicaciones (venta y alquiler, todas las monedas)"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "chart_top_m2",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_top_m2",
+                  "fields": [
+                    {
+                      "name": "partido",
+                      "expression": "`partido`"
+                    },
+                    {
+                      "name": "precio_m2_promedio",
+                      "expression": "`precio_m2_promedio`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "precio_m2_promedio",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Top 10 partidos por USD/m² (venta)"
+                },
+                "y": {
+                  "fieldName": "partido",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 partidos por USD/m² (venta)",
+                "showDescription": true,
+                "description": "Solo partidos con 30 publicaciones o más"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "chart_comparativa",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_venta",
+                  "fields": [
+                    {
+                      "name": "partido",
+                      "expression": "`partido`"
+                    },
+                    {
+                      "name": "avg(precio_m2_usd)",
+                      "expression": "AVG(`precio_m2_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "avg(precio_m2_usd)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "USD/m² promedio por partido (comparativa)"
+                },
+                "y": {
+                  "fieldName": "partido",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "USD/m² promedio por partido (comparativa)",
+                "showDescription": true,
+                "description": "Elegí 3 a 5 partidos en el filtro para compararlos"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 7,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "chart_amb_cant",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_venta",
+                  "fields": [
+                    {
+                      "name": "rango_ambientes",
+                      "expression": "`rango_ambientes`"
+                    },
+                    {
+                      "name": "count(partido)",
+                      "expression": "COUNT(`partido`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "rango_ambientes",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "y": {
+                  "fieldName": "count(partido)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Publicaciones por ambientes"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Publicaciones por ambientes"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "chart_amb_precio",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_venta",
+                  "fields": [
+                    {
+                      "name": "rango_ambientes",
+                      "expression": "`rango_ambientes`"
+                    },
+                    {
+                      "name": "avg(precio_usd)",
+                      "expression": "AVG(`precio_usd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "rango_ambientes",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "natural-order"
+                    }
+                  },
+                  "axis": {
+                    "hideTitle": true
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(precio_usd)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Precio promedio (USD) por ambientes"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Precio promedio (USD) por ambientes"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 13,
+            "width": 3,
+            "height": 5
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "LEFT"
+    }
+  }
+}
