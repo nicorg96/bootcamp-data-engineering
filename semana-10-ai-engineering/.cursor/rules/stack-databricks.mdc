@@ -1,0 +1,14 @@
+---
+description: Stack y convenciones del pipeline de propiedades
+alwaysApply: true
+---
+- Plataforma: Databricks (Unity Catalog, cómputo serverless). Catálogo `bootcamp`, esquemas por capa.
+- Lenguajes, en este orden de preferencia: SQL > Spark SQL > PySpark > Python puro.
+- Orquestación: Databricks Workflows, definidos como código en un Asset Bundle.
+- Dashboards: AI/BI de Databricks, que leen solo del esquema `semantica`.
+- Cada capa lee solo de la anterior. Nunca saltear capas.
+- Toda escritura es idempotente: `CREATE OR REPLACE` + `INSERT OVERWRITE` o `MERGE` con una clave determinística.
+  Prohibido `INSERT INTO` en Silver y Gold.
+- Plata en `DECIMAL(18,2)`, nunca `FLOAT`/`DOUBLE`. Nunca promediar precios de monedas distintas.
+- Nombres en español y `snake_case`. Columnas técnicas con prefijo `_` (`_loaded_at`, `_refresh_timestamp`).
+- Antes de dar una capa por terminada, correr los criterios de aceptación de su `SPEC.md` y mostrar el resultado.

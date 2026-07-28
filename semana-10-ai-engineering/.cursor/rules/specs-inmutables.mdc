@@ -1,0 +1,8 @@
+---
+description: Las specs no se modifican salvo pedido explícito
+alwaysApply: true
+---
+- Los archivos `PROJECT_SPEC.md`, `*/SPEC.md` y `.cursor/rules/*.mdc` son de solo lectura para el agente.
+- Si el código no puede cumplir la spec, frenar y explicar el conflicto. No cambiar la spec para que coincida con el
+  código.
+- Solo se editan cuando el pedido lo dice explícitamente ("actualizá silver/SPEC.md para ...").
