@@ -34,8 +34,8 @@ data quality → dashboard. El trabajo final aplica todo eso a otro dominio:
 
 ## Cómo correrlo
 
-Los notebooks están en formato *source* de Databricks (`.py` y `.sql`): se importan con
-**Workspace → Import** o con el CLI:
+Los notebooks están en formato Jupyter (`.ipynb`), así que GitHub los muestra con las notas y el código de cada
+celda. Se importan a Databricks con **Workspace → Import** o con el CLI:
 
 ```powershell
 databricks workspace import-dir . /Workspace/Users/<tu_usuario>/bootcamp-data-engineering
